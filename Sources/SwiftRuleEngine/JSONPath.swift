@@ -13,19 +13,20 @@ enum JSONPathError: Error {
     case expectingDictionary
 }
 
-enum JSONPart: Hashable {
-    case key(String)
-    case index(Int)
-}
-
 private let pathRegex = try! NSRegularExpression(pattern: #"\$\.((\w+\[\d+\](\.|$)|(\w+\.)))*(\w+\[\d+\]|\w+)$"#)
 
 public struct JSONPath: Hashable {
-    private let parts: [JSONPart]
+    public enum Component: Hashable {
+        case key(String)
+        case index(Int)
+    }
 
-    init(_ path: String) throws {
+    /// The keys and array indices in traversal order. Empty for the root path `$`.
+    public let components: [Component]
+
+    public init(_ path: String) throws {
         guard path != "$" else {
-            self.parts = []
+            self.components = []
             return
         }
 
@@ -34,7 +35,7 @@ public struct JSONPath: Hashable {
             throw JSONPathError.invalidPath
         }
 
-        var parts = [JSONPart]()
+        var components = [Component]()
         for component in path.split(separator: ".") {
             guard component != "$" else {
                 continue
@@ -44,13 +45,13 @@ public struct JSONPath: Hashable {
                 guard let index = Int(component.split(separator: "[")[1].split(separator: "]")[0]) else {
                     throw JSONPathError.invalidPath
                 }
-                parts.append(.key(String(key)))
-                parts.append(.index(index))
+                components.append(.key(String(key)))
+                components.append(.index(index))
             } else {
-                parts.append(.key(String(component)))
+                components.append(.key(String(component)))
             }
         }
-        self.parts = parts
+        self.components = components
     }
 
     @inline(__always)
@@ -70,7 +71,7 @@ public struct JSONPath: Hashable {
     func getValue(for obj: Any) throws -> Any {
         var currentObj: Any = obj
 
-        for p in self.parts {
+        for p in components {
             switch p {
             case .key(let key):
                 guard let subscriptableObj = currentObj as? any StringSubscriptable else {
@@ -89,5 +90,20 @@ public struct JSONPath: Hashable {
 }
 
 public struct JSONPathCache {
-    var values: [JSONPath: Any] = [:]
+    private var values: [JSONPath: Any] = [:]
+    private let resolve: ((JSONPath) throws -> Any?)?
+
+    init(resolve: ((JSONPath) throws -> Any?)? = nil) {
+        self.resolve = resolve
+    }
+
+    mutating func value(for path: JSONPath, in obj: Any) throws -> Any {
+        if let cached = values[path] {
+            return cached
+        }
+
+        let value = try resolve?(path) ?? path.getValue(for: obj)
+        values[path] = value
+        return value
+    }
 }

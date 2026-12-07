@@ -130,3 +130,32 @@ let engine = try RuleEngine(rules: [rule])
 
 let result = engine.evaluate(obj)
 ```
+
+## Typed path resolvers
+
+A `PathResolver` can read selected fields directly from a Swift type. Pass a resolver instance to `evaluate(_:resolver:)` and Swift checks that the input matches the resolver's type.
+
+```swift
+@StringSubscriptable
+struct Event {
+    let type: String
+}
+
+struct EventPathResolver: PathResolver {
+    private static let typePath = try! JSONPath("$.type")
+
+    func resolve(_ path: JSONPath, in event: Event) -> Any? {
+        guard path == Self.typePath else { return nil }
+        return event.type
+    }
+}
+
+let rule = """
+    {"name":"exec","conditions":{"all":[{"path":"$.type","operator":"equal","value":"exec"}]}}
+    """
+let engine = try RuleEngine(rules: [rule])
+let resolver = EventPathResolver()
+let match = engine.evaluate(Event(type: "exec"), resolver: resolver)
+```
+
+Reuse the resolver across evaluations or pass a different one for another input type. A resolver can return `nil` to use the default path lookup or `NSNull()` to supply a null value. The engine caches resolved values for each evaluation and handles `$` as the whole input.
