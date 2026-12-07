@@ -45,6 +45,27 @@ final class JSONPathTests: XCTestCase {
         XCTAssertThrowsError(try JSONPath("$.key[0a]"))
         XCTAssertThrowsError(try JSONPath("$.key.*"))
         XCTAssertThrowsError(try JSONPath("$.key[-1]"))
+        XCTAssertThrowsError(try JSONPath("prefix$.player"))
+        XCTAssertThrowsError(try JSONPath("$.player\n"))
+        XCTAssertThrowsError(try JSONPath("$.\u{10400}!"))
+    }
+
+    func testUnicodeKeys() throws {
+        let path = try JSONPath("$.cafe\u{0301}.\u{10400}")
+
+        XCTAssertEqual(path.components, [.key("café"), .key("\u{10400}")])
+    }
+
+    func testEquivalentIndexesAreEqualDictionaryKeys() throws {
+        let path = try JSONPath("$.items[1]")
+        let paddedIndex = try JSONPath("$.items[01]")
+        let otherIndex = try JSONPath("$.items[2]")
+        let values = [path: "item"]
+
+        XCTAssertEqual(path, paddedIndex)
+        XCTAssertEqual(path.hashValue, paddedIndex.hashValue)
+        XCTAssertEqual(values[paddedIndex], "item")
+        XCTAssertNil(values[otherIndex])
     }
 
     func testJSONPathPerformance() throws {

@@ -7,18 +7,34 @@ A rule engine written in Swift where rules are defined in JSON format.
 
 ## Installation
 
-### CocoaPods
-```ruby
-pod 'SwiftRuleEngine'
+### Swift Package Manager
+
+SwiftRuleEngine requires Swift 6.1 or newer and supports macOS 10.15 or newer as a deployment target.
+
+Add the package to your `Package.swift` and add the `SwiftRuleEngine` product to the target that imports it. For example, a command-line app can use this manifest.
+
+```swift
+// swift-tools-version: 6.1
+import PackageDescription
+
+let package = Package(
+    name: "ExampleApp",
+    platforms: [.macOS(.v10_15)],
+    dependencies: [
+        .package(url: "https://github.com/santalvarez/swift-rule-engine.git", from: "3.1.0")
+    ],
+    targets: [
+        .executableTarget(
+            name: "ExampleApp",
+            dependencies: [.product(name: "SwiftRuleEngine", package: "swift-rule-engine")]
+        )
+    ]
+)
 ```
 
-### Swift Package Manager
-```swift
-dependencies: [
-    .package(url: "https://github.com/santalvarez/swift-rule-engine.git",
-             from: upToNextMajor("1.4.0"))
-]
-```
+### CocoaPods
+
+CocoaPods is a legacy installation option for older releases. Use Swift Package Manager for the 3.x series.
 
 ## Quick Example
 

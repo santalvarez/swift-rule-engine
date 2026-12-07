@@ -13,7 +13,7 @@ enum JSONPathError: Error {
     case expectingDictionary
 }
 
-private let pathRegex = try! NSRegularExpression(pattern: #"\$\.((\w+\[\d+\](\.|$)|(\w+\.)))*(\w+\[\d+\]|\w+)$"#)
+private let pathRegex = try! NSRegularExpression(pattern: #"\A\$\.\w+(?:\[\d+\])?(?:\.\w+(?:\[\d+\])?)*\z"#)
 
 public struct JSONPath: Hashable {
     public enum Component: Hashable {
@@ -23,15 +23,17 @@ public struct JSONPath: Hashable {
 
     /// The keys and array indices in traversal order. Empty for the root path `$`.
     public let components: [Component]
+    private let fingerprint: Int
 
     public init(_ path: String) throws {
         guard path != "$" else {
             self.components = []
+            self.fingerprint = components.hashValue
             return
         }
 
-        guard pathRegex.firstMatch(in: path, options: [],
-                                   range: NSRange(location: 0, length: path.count)) != nil else {
+        let range = NSRange(path.startIndex..<path.endIndex, in: path)
+        guard pathRegex.firstMatch(in: path, range: range) != nil else {
             throw JSONPathError.invalidPath
         }
 
@@ -52,6 +54,15 @@ public struct JSONPath: Hashable {
             }
         }
         self.components = components
+        self.fingerprint = components.hashValue
+    }
+
+    public static func == (lhs: JSONPath, rhs: JSONPath) -> Bool {
+        lhs.fingerprint == rhs.fingerprint && lhs.components == rhs.components
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(fingerprint)
     }
 
     @inline(__always)
