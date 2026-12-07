@@ -7,18 +7,34 @@ A rule engine written in Swift where rules are defined in JSON format.
 
 ## Installation
 
-### CocoaPods
-```ruby
-pod 'SwiftRuleEngine'
+### Swift Package Manager
+
+SwiftRuleEngine requires Swift 6.1 or newer and supports macOS 10.15 or newer as a deployment target.
+
+Add the package to your `Package.swift` and add the `SwiftRuleEngine` product to the target that imports it. For example, a command-line app can use this manifest.
+
+```swift
+// swift-tools-version: 6.1
+import PackageDescription
+
+let package = Package(
+    name: "ExampleApp",
+    platforms: [.macOS(.v10_15)],
+    dependencies: [
+        .package(url: "https://github.com/santalvarez/swift-rule-engine.git", from: "3.1.0")
+    ],
+    targets: [
+        .executableTarget(
+            name: "ExampleApp",
+            dependencies: [.product(name: "SwiftRuleEngine", package: "swift-rule-engine")]
+        )
+    ]
+)
 ```
 
-### Swift Package Manager
-```swift
-dependencies: [
-    .package(url: "https://github.com/santalvarez/swift-rule-engine.git",
-             from: upToNextMajor("1.4.0"))
-]
-```
+### CocoaPods
+
+CocoaPods is a legacy installation option for older releases. Use Swift Package Manager for the 3.x series.
 
 ## Quick Example
 
@@ -130,3 +146,32 @@ let engine = try RuleEngine(rules: [rule])
 
 let result = engine.evaluate(obj)
 ```
+
+## Typed path resolvers
+
+A `PathResolver` can read selected fields directly from a Swift type. Pass a resolver instance to `evaluate(_:resolver:)` and Swift checks that the input matches the resolver's type.
+
+```swift
+@StringSubscriptable
+struct Event {
+    let type: String
+}
+
+struct EventPathResolver: PathResolver {
+    private static let typePath = try! JSONPath("$.type")
+
+    func resolve(_ path: JSONPath, in event: Event) -> Any? {
+        guard path == Self.typePath else { return nil }
+        return event.type
+    }
+}
+
+let rule = """
+    {"name":"exec","conditions":{"all":[{"path":"$.type","operator":"equal","value":"exec"}]}}
+    """
+let engine = try RuleEngine(rules: [rule])
+let resolver = EventPathResolver()
+let match = engine.evaluate(Event(type: "exec"), resolver: resolver)
+```
+
+Reuse the resolver across evaluations or pass a different one for another input type. A resolver can return `nil` to use the default path lookup or `NSNull()` to supply a null value. The engine caches resolved values for each evaluation and handles `$` as the whole input.

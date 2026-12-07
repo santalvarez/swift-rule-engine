@@ -95,7 +95,19 @@ public final class RuleEngine {
     }
 
     public func evaluate(_ obj: Any) -> Rule? {
-        var cache = JSONPathCache()
+        evaluate(obj, resolve: nil)
+    }
+
+    /// Evaluate an input using a custom resolver whose input type matches it.
+    public func evaluate<Resolver: PathResolver>(_ input: Resolver.Input, resolver: Resolver) -> Rule? {
+        evaluate(input, resolve: { path in
+            guard !path.components.isEmpty else { return nil }
+            return try resolver.resolve(path, in: input)
+        })
+    }
+
+    private func evaluate(_ obj: Any, resolve: ((JSONPath) throws -> Any?)?) -> Rule? {
+        var cache = JSONPathCache(resolve: resolve)
 
         for rule in rules {
             // Use the non-mutating evaluation method to avoid copying rules

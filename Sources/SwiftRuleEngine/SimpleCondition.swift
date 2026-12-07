@@ -19,13 +19,7 @@ public struct SimpleCondition: Condition {
             return op.match(obj)
         }
 
-        if let cached = cache.values[path] {
-            return op.match(cached)
-        }
-
-        let v = try path.getValue(for: obj)
-        cache.values[path] = v
-        return op.match(v)
+        return op.match(try cache.value(for: path, in: obj))
     }
 
     public init(from decoder: Decoder) throws {
