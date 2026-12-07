@@ -9,9 +9,34 @@ import XCTest
 @testable import SwiftRuleEngine
 
 final class RuleEnginePerformanceTests: XCTestCase {
+    private typealias MatchInput = [String: [String: [String: [String: Any]]]]
 
     func testMultiConditionRulePerformance() throws {
+        let (engine, obj) = try makeMultiConditionFixture()
 
+        XCTAssertEqual(engine.evaluate(obj)?.name, "rule")
+
+        self.measure {
+            for _ in 0..<140_000 {
+                _ = engine.evaluate(obj)
+            }
+        }
+    }
+
+    func testMultiConditionRulePerformanceWithCustomResolver() throws {
+        let (engine, obj) = try makeMultiConditionFixture()
+        let resolver = PlayerPathResolver()
+
+        XCTAssertEqual(engine.evaluate(obj, resolver: resolver)?.name, "rule")
+
+        self.measure {
+            for _ in 0..<140_000 {
+                _ = engine.evaluate(obj, resolver: resolver)
+            }
+        }
+    }
+
+    private func makeMultiConditionFixture() throws -> (RuleEngine, MatchInput) {
         let rule = """
             {
                 "name": "rule",
@@ -21,12 +46,12 @@ final class RuleEnginePerformanceTests: XCTestCase {
                             "not": {
                                 "all": [
                                     {
-                                        "path": "$.player.id",
+                                        "path": "$.match.home.player.id",
                                         "operator": "equal",
                                         "value": "124"
                                     },
                                     {
-                                        "path": "$.player.name",
+                                        "path": "$.match.home.player.name",
                                         "operator": "equal",
                                         "value": "Juan"
                                     }
@@ -34,19 +59,19 @@ final class RuleEnginePerformanceTests: XCTestCase {
                             }
                         },
                         {
-                            "path": "$.player.goals",
+                            "path": "$.match.home.player.goals",
                             "operator": "greater_than",
                             "value": 200
                         },
                         {
                             "any": [
                                 {
-                                    "path": "$.player.country",
+                                    "path": "$.match.home.player.country",
                                     "operator": "equal",
                                     "value": "Uruguay"
                                 },
                                 {
-                                    "path": "$.player.country",
+                                    "path": "$.match.home.player.country",
                                     "operator": "equal",
                                     "value": "Argentina"
                                 }
@@ -57,23 +82,35 @@ final class RuleEnginePerformanceTests: XCTestCase {
             }
         """
 
-        let obj = [
-            "player": [
-                "id": "123",
-                "name": "Martin",
-                "goals": 205,
-                "last_name": "Palermo",
-                "country": "Argentina",
-                "team": "Boca Juniors"
-            ] as [String: Any]
+        let obj: MatchInput = [
+            "match": [
+                "home": [
+                    "player": [
+                        "id": "123",
+                        "name": "Martin",
+                        "goals": 205,
+                        "last_name": "Palermo",
+                        "country": "Argentina",
+                        "team": "Boca Juniors"
+                    ]
+                ]
+            ]
         ]
 
-        let engine = try! RuleEngine(rules: [rule])
+        return (try RuleEngine(rules: [rule]), obj)
+    }
 
-        self.measure {
-            for _ in 0..<140_000 {
-                _ = engine.evaluate(obj)
+    private struct PlayerPathResolver: PathResolver {
+        func resolve(_ path: JSONPath, in input: MatchInput) -> Any? {
+            let components = path.components
+            guard components.count == 4,
+                  components[0] == .key("match"),
+                  components[1] == .key("home"),
+                  components[2] == .key("player"),
+                  case let .key(field) = components[3] else {
+                return nil
             }
+            return input["match"]?["home"]?["player"]?[field]
         }
     }
 
